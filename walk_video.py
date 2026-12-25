@@ -15,11 +15,11 @@ import tempfile
 import time
 from multiprocessing import Pool
 
+from common import say  # numpy より先に読む
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import walk_fit as wf
-from lang import say
 from actor import Actor, Camera, Painter
 
 W, H, S, FPS = 1920, 1080, 2, 30        # 画面の大きさ、描く時の倍率（あとで縮めて、線をなめらかにする）、1秒のコマ数
@@ -461,7 +461,6 @@ def main():
     n = len(story.frames)
     pipe = subprocess.Popen([exe, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
                              "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "17", "-movflags", "+faststart", out], stdin=subprocess.PIPE)
-    os.environ.setdefault("OMP_NUM_THREADS", "2")
     show = lambda v: print(f"\r{v:.0f}%", end="", flush=True)
     with tempfile.TemporaryDirectory() as folder, Pool(a.jobs, start, (story, back, folder)) as pool:
         poses = sorted(set(story.same))

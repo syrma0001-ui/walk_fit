@@ -11,10 +11,10 @@ import argparse
 import os
 import struct
 
+from common import say  # numpy より先に読む
 import numpy as np
 
 import walk_fit as wf
-from lang import say
 import walk_on_glb as rig
 
 UNIT = 0.08         # MMD の長さ 1 は、およそ 8cm

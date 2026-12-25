@@ -14,10 +14,10 @@ import os
 import re
 import struct
 
+from common import say  # numpy より先に読む
 import numpy as np
 
 import walk_fit as wf
-from lang import say
 
 UP = np.array([0.0, 1.0, 0.0])      # glTF は Y が上
 COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}

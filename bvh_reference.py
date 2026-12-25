@@ -11,11 +11,11 @@ import argparse
 import json
 import re
 
+from common import say  # numpy より先に読む
 import numpy as np
 from scipy.signal import find_peaks
 
 import walk_fit as wf
-from lang import say
 
 NAMES = dict(hip=r"up_?leg|thigh|upper_?leg|hip$", knee=r"lower_?leg|shin|calf|knee|leg$", foot=r"foot|ankle", toe=r"toe")
 

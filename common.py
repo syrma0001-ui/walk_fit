@@ -1,6 +1,13 @@
-"""画面に出す言葉を選ぶ。日本語のPCなら日本語、ほかは英語（環境変数 WALK_FIT_LANG に ja か en を入れると、それを使う）"""
+"""どのプログラムも、numpy より先に読む物。計算に使うスレッドの数と、画面に出す言葉を決める
+
+言葉は、日本語のPCなら日本語、ほかは英語。環境変数 WALK_FIT_LANG に ja か en を入れると、それを使う。
+"""
 import os
 import sys
+
+# 行列が小さいので、スレッドを増やしても速くならない。PCが混んでいる時は、取り合いになって何十倍も遅くなる
+for _name in ("OMP_NUM_THREADS", "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS"):
+    os.environ.setdefault(_name, "2")
 
 
 def japanese():

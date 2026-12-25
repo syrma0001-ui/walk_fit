@@ -4,7 +4,7 @@ import os
 import subprocess
 import sys
 
-from lang import say
+from common import say
 
 HELP = say("""walk.py  モデルを渡すと、その体に合わせて歩かせる
 

@@ -112,7 +112,7 @@ There are three angle curves: thigh, knee and foot. Each is described by 26 numb
 | `walk_on_glb.py` | Reads and writes `.glb` / `.vrm`, and finds the legs |
 | `walk_video.py`, `actor.py` | Draw the video, without a GPU |
 | `bvh_reference.py` | Makes a reference from your own `.bvh` |
-| `lang.py` | Chooses the language of the messages |
+| `common.py` | Sets the number of threads and the language of the messages |
 
 ### Using your own motion as the reference
 

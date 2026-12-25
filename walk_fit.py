@@ -24,6 +24,7 @@ import json
 import os
 from dataclasses import asdict, dataclass, replace
 
+from common import say  # numpy より先に読む
 import numpy as np
 from scipy.interpolate import BSpline, PchipInterpolator
 from scipy.optimize import least_squares
@@ -339,7 +340,6 @@ def draw(x0, gait0, x1, gait1, body, ref, folder):
 
 
 def main():
-    from lang import say
     ap = argparse.ArgumentParser(description=say("足がすべらない歩きを最小二乗法で作る", "make a slip-free walk by least squares"))
     ap.add_argument("--rig", help=say("体の寸法の JSON（Body の項目と同じ名前。単位は m）", "JSON of body sizes (same names as the fields of Body, in meters)"))
     ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
