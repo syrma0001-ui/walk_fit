@@ -15,6 +15,7 @@ import numpy as np
 from scipy.signal import find_peaks
 
 import walk_fit as wf
+from lang import say
 
 NAMES = dict(hip=r"up_?leg|thigh|upper_?leg|hip$", knee=r"lower_?leg|shin|calf|knee|leg$", foot=r"foot|ankle", toe=r"toe")
 
@@ -72,7 +73,7 @@ def find_leg(names, side):
     for k, pat in NAMES.items():
         hit = [i for i in mine if re.search(pat, names[i].lower().replace("_end", "")) and i not in out.values()]
         if not hit:
-            raise SystemExit(f"{side} の {k} が見つかりません。骨の名前: {names}")
+            raise SystemExit(say(f"{side} の {k} が見つかりません。骨の名前: {names}", f"Could not find the {side} {k}. Bone names: {names}"))
         out[k] = hit[0]
     return [out[k] for k in ("hip", "knee", "foot", "toe")]
 
@@ -84,7 +85,7 @@ def cycles(path):
     legs = [find_leg(names, side) for side in ("left", "right")]
     travel = sum(pos[-1, g[0]] - pos[0, g[0]] for g in legs) * [1, 0, 1]
     if np.linalg.norm(travel) < 1e-6:
-        raise SystemExit(f"{path}: 前へ進んでいない収録は使えません")
+        raise SystemExit(path + say(": 前へ進んでいない収録は使えません", ": the recording must move forward"))
     front = travel / np.linalg.norm(travel)                                 # 進んだ向き = 前
     for g in legs:
         h, k, a, t = (pos[:, i] for i in g)
@@ -106,7 +107,7 @@ def cycles(path):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="BVH から、お手本の角度を作る")
+    ap = argparse.ArgumentParser(description=say("BVH から、お手本の角度を作る", "make reference angles from a BVH"))
     ap.add_argument("bvh", nargs="+")
     ap.add_argument("--out", default="ref.json")
     a = ap.parse_args()
@@ -116,12 +117,13 @@ def main():
         all_c += c
         all_t += t
     if not all_c:
-        raise SystemExit("1周ぶんの歩きが見つかりません。まっすぐ歩いている収録を渡してください")
+        raise SystemExit(say("1周ぶんの歩きが見つかりません。まっすぐ歩いている収録を渡してください", "Could not find a full walking cycle. Please give a recording of someone walking straight"))
     ref = {k: np.round(np.median([c[k] for c in all_c], 0), 3).tolist() for k in ("thigh", "knee", "foot")}
     ref.update(period=float(np.median(all_t)), cycles=len(all_c))
     with open(a.out, "w", encoding="utf8") as f:
         json.dump(ref, f)
-    print(f"{len(all_c)} 周ぶんの中央値を {a.out} に書いた（1周 {ref['period']:.2f} 秒、ひざ {min(ref['knee']):.0f}〜{max(ref['knee']):.0f} 度）")
+    print(say(f"{len(all_c)} 周ぶんの中央値を {a.out} に書いた（1周 {ref['period']:.2f} 秒、ひざ {min(ref['knee']):.0f}〜{max(ref['knee']):.0f} 度）",
+              f"Wrote the median of {len(all_c)} cycles to {a.out} ({ref['period']:.2f} s per cycle, knee {min(ref['knee']):.0f} to {max(ref['knee']):.0f} deg)"))
 
 
 if __name__ == "__main__":

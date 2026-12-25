@@ -14,6 +14,7 @@ import struct
 import numpy as np
 
 import walk_fit as wf
+from lang import say
 import walk_on_glb as rig
 
 UNIT = 0.08         # MMD の長さ 1 は、およそ 8cm
@@ -60,7 +61,7 @@ class Model:
         elif magic[:3] == b"Pmd":
             self._pmd(r)
         else:
-            raise SystemExit(".pmx か .pmd を渡してください")
+            raise SystemExit(say(".pmx か .pmd を渡してください", "Please give a .pmx or .pmd file"))
         self.P, self.pos = np.array(self.P, float) * UNIT, np.array(self.pos, float) * UNIT
         self.world = [np.block([[EYE, p[:, None]], [np.zeros((1, 3)), np.ones((1, 1))]]) for p in self.pos]
         self.where = {n: i for i, n in reversed(list(enumerate(self.name)))}
@@ -188,7 +189,7 @@ def find_legs(m):
         x = m.pos[:, 0] * side
         found = [(m.pos[t, 1], k) for k, (t, links) in m.ik.items() if len(links) == 2 and x[t] > 0.01]
         if not found:
-            raise SystemExit("足ＩＫの骨が見つかりません。MMD 用の骨が入ったモデルを渡してください")
+            raise SystemExit(say("足ＩＫの骨が見つかりません。MMD 用の骨が入ったモデルを渡してください", "Could not find the leg IK bones. Please give a model with standard MMD bones"))
         goal = min(found)[1]
         foot, (shin, thigh) = m.ik[goal]
         toe_goal = next((k for k, (t, links) in m.ik.items() if links == [foot]), None)
@@ -213,7 +214,7 @@ def make_keys(m, legs, arms, front, body, rest, gait, x, t, travel=True):
     axis, keys = np.cross(front, rig.UP), {}
     center = m.where.get("センター")
     if center is None:
-        raise SystemExit("「センター」の骨がありません")
+        raise SystemExit(say("「センター」の骨がありません", "This model has no センター (center) bone"))
     keys[center] = move, same
 
     # 着いた足の側の腰を前へ出し、胸は逆へひねる。顔は前を向いたまま
@@ -353,29 +354,30 @@ def solve(m, ref=None, period=None, stride=None, use_arms=True, history=None, st
 
 
 def main():
-    ap = argparse.ArgumentParser(description="MMD のモデルを、その体に合わせて歩かせる")
+    ap = argparse.ArgumentParser(description=say("MMD のモデルを、その体に合わせて歩かせる", "make an MMD model walk in a way that fits its body"))
     ap.add_argument("model")
-    ap.add_argument("--out", help="書き出す .vmd（無ければ 元の名前_walk.vmd）")
-    ap.add_argument("--ref", help="お手本の角度の JSON（bvh_reference.py で作れる）")
-    ap.add_argument("--cycles", type=int, default=6, help="何周ぶん書くか（1周 = 2歩）")
-    ap.add_argument("--in-place", action="store_true", help="前へ進まず、その場で歩く")
-    ap.add_argument("--no-arms", action="store_true", help="腕を動かさない")
-    ap.add_argument("--period", type=float, help="1周の秒")
-    ap.add_argument("--stride", type=float, help="1周で進む距離（m。MMD の長さ 1 = 0.08m）")
+    ap.add_argument("--out", help=say("書き出す .vmd（無ければ 元の名前_walk.vmd）", "output .vmd (default: yourmodel_walk.vmd)"))
+    ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
+    ap.add_argument("--cycles", type=int, default=6, help=say("何周ぶん書くか（1周 = 2歩）", "how many cycles to write (one cycle = two steps)"))
+    ap.add_argument("--in-place", action="store_true", help=say("前へ進まず、その場で歩く", "walk on the spot instead of moving forward"))
+    ap.add_argument("--no-arms", action="store_true", help=say("腕を動かさない", "leave the arms alone"))
+    ap.add_argument("--period", type=float, help=say("1周の秒", "seconds per cycle"))
+    ap.add_argument("--stride", type=float, help=say("1周で進む距離（m。MMD の長さ 1 = 0.08m）", "distance per cycle (m; 1 MMD unit = 0.08 m)"))
     a = ap.parse_args()
 
     m = Model(a.model)
     legs, arms, front, body, rest, gait, x = solve(m, a.ref, a.period, a.stride, not a.no_arms)
     for g in legs.values():
-        print("脚:", " → ".join(m.name[g[k]] for k in ("thigh", "shin", "foot", "toe", "goal") if g[k] is not None))
-    print("寸法(cm):", " ".join(f"{k} {v * 100:.1f}" for k, v in vars(body).items()))
+        print(say("脚:", "Leg:"), " → ".join(m.name[g[k]] for k in ("thigh", "shin", "foot", "toe", "goal") if g[k] is not None))
+    print(say("寸法(cm):", "Sizes (cm):"), " ".join(f"{k} {v * 100:.1f}" for k, v in vars(body).items()))
     c = wf.check(x, body, gait)
-    print(f"1周 {gait.period:.2f} 秒で {gait.stride:.2f} m / すべり {c['slide']:.1f} mm / もぐり {c['sink']:.1f} mm / 浮き {c['float']:.1f} mm")
+    print(say(f"1周 {gait.period:.2f} 秒で {gait.stride:.2f} m / すべり {c['slide']:.1f} mm / もぐり {c['sink']:.1f} mm / 浮き {c['float']:.1f} mm",
+              f"{gait.stride:.2f} m per {gait.period:.2f} s cycle / slip {c['slide']:.1f} mm / sink {c['sink']:.1f} mm / gap {c['float']:.1f} mm"))
     n = round(gait.period * FPS) * a.cycles
     t = np.arange(n + 1) / n * a.cycles
     out = a.out or os.path.splitext(a.model)[0] + "_walk.vmd"
     write_vmd(out, m, make_keys(m, legs, arms, front, body, rest, gait, x, t, not a.in_place))
-    print(f"書いた: {out}（{n} コマ）")
+    print(say(f"書いた: {out}（{n} コマ）", f"Wrote: {out} ({n} frames)"))
 
 
 if __name__ == "__main__":

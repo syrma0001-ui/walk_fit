@@ -339,11 +339,12 @@ def draw(x0, gait0, x1, gait1, body, ref, folder):
 
 
 def main():
-    ap = argparse.ArgumentParser(description="足がすべらない歩きを最小二乗法で作る")
-    ap.add_argument("--rig", help="体の寸法の JSON（Body の項目と同じ名前。単位は m）")
-    ap.add_argument("--ref", help="お手本の角度の JSON（bvh_reference.py で作れる）")
+    from lang import say
+    ap = argparse.ArgumentParser(description=say("足がすべらない歩きを最小二乗法で作る", "make a slip-free walk by least squares"))
+    ap.add_argument("--rig", help=say("体の寸法の JSON（Body の項目と同じ名前。単位は m）", "JSON of body sizes (same names as the fields of Body, in meters)"))
+    ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
     ap.add_argument("--out", default="out")
-    ap.add_argument("--no-draw", action="store_true", help="絵を描かない")
+    ap.add_argument("--no-draw", action="store_true", help=say("絵を描かない", "do not draw anything"))
     for k in asdict(Body()):
         ap.add_argument(f"--{k}", type=float)
     for k in asdict(Gait()):
@@ -361,10 +362,12 @@ def main():
     x1, r = solve(body, gait, Weights(), ref)
     x0, gait0 = copied(body, gait, ref)
     os.makedirs(a.out, exist_ok=True)
-    print(f"解いた数字 {len(x1)} 個 / ずれ {len(r.fun)} 個 / 1周 {gait.period:.2f} 秒で {gait.stride:.2f} m 進む / 反復 {r.nfev} 回")
-    for name, x, g in (("写しただけ", x0, gait0), ("解いた後", x1, gait)):
+    print(say(f"解いた数字 {len(x1)} 個 / ずれ {len(r.fun)} 個 / 1周 {gait.period:.2f} 秒で {gait.stride:.2f} m 進む / 反復 {r.nfev} 回",
+              f"{len(x1)} unknowns / {len(r.fun)} residuals / {gait.stride:.2f} m per {gait.period:.2f} s cycle / {r.nfev} iterations"))
+    for name, x, g in ((say("写しただけ", "copied"), x0, gait0), (say("解いた後", "solved"), x1, gait)):
         c = check(x, body, g)
-        print(f"{name}: すべり {c['slide']:.1f} mm / もぐり {c['sink']:.1f} mm / 浮き {c['float']:.1f} mm / ひざ {c['knee_min']:.0f}〜{c['knee_max']:.0f} 度 / 腰の上下 {c['hip']:.0f} mm")
+        print(say(f"{name}: すべり {c['slide']:.1f} mm / もぐり {c['sink']:.1f} mm / 浮き {c['float']:.1f} mm / ひざ {c['knee_min']:.0f}〜{c['knee_max']:.0f} 度 / 腰の上下 {c['hip']:.0f} mm",
+                  f"{name}: slip {c['slide']:.1f} mm / sink {c['sink']:.1f} mm / gap {c['float']:.1f} mm / knee {c['knee_min']:.0f} to {c['knee_max']:.0f} deg / hip bob {c['hip']:.0f} mm"))
     export(x1, body, gait, f"{a.out}/walk.json")
     if not a.no_draw:
         draw(x0, gait0, x1, gait, body, ref, a.out)

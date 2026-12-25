@@ -17,6 +17,7 @@ import struct
 import numpy as np
 
 import walk_fit as wf
+from lang import say
 
 UP = np.array([0.0, 1.0, 0.0])      # glTF は Y が上
 COUNT = {"SCALAR": 1, "VEC2": 2, "VEC3": 3, "VEC4": 4, "MAT4": 16}
@@ -61,7 +62,7 @@ class Model:
     def __init__(self, path):
         raw = open(path, "rb").read()
         if raw[:4] != b"glTF":
-            raise SystemExit(".glb か .vrm を渡してください（.gltf や .fbx は、Blender などで .glb に書き出してから）")
+            raise SystemExit(say(".glb か .vrm を渡してください（.gltf や .fbx は、Blender などで .glb に書き出してから）", "Please give a .glb or .vrm file (convert .gltf or .fbx to .glb first, for example in Blender)"))
         n = struct.unpack("<I", raw[12:16])[0]
         self.js, rest = json.loads(raw[20:20 + n]), raw[20 + n:]
         self.bin = bytearray(rest[8:8 + struct.unpack("<I", rest[:4])[0]])
@@ -115,7 +116,7 @@ class Model:
     def read(self, k):
         a = self.js["accessors"][k]
         if "bufferView" not in a:
-            raise SystemExit("圧縮されたメッシュは読めません。圧縮なしで書き出した .glb を渡してください")
+            raise SystemExit(say("圧縮されたメッシュは読めません。圧縮なしで書き出した .glb を渡してください", "Compressed meshes are not supported. Please export the .glb without compression"))
         v, c, t = self.js["bufferViews"][a["bufferView"]], COUNT[a["type"]], np.dtype(DTYPE[a["componentType"]])
         start, step = v.get("byteOffset", 0) + a.get("byteOffset", 0), v.get("byteStride") or c * t.itemsize
         raw = np.frombuffer(self.bin, "u1", (a["count"] - 1) * step + c * t.itemsize, start)
@@ -141,7 +142,7 @@ class Model:
                 P.append(sum(w[:, k:k + 1] * (np.einsum("vij,vj->vi", M[j[:, k], :3, :3], p) + M[j[:, k], :3, 3]) for k in range(4)))
                 J.append(joints[j[np.arange(len(j)), w.argmax(1)]])
         if not P:
-            raise SystemExit("骨につながったメッシュがありません")
+            raise SystemExit(say("骨につながったメッシュがありません", "This file has no mesh attached to bones"))
         return np.concatenate(P), np.concatenate(J)
 
     def add(self, data, kind):
@@ -177,7 +178,7 @@ def find_legs(m, P, J):
         ids, hits = np.unique(J[sole], return_counts=True)
         ids = ids[(x[ids] * side > 0.01 * tall) & (hits > 0.05 * hits.max())]
         if not len(ids):
-            raise SystemExit("足が見つかりません。--bones で骨の名前を渡してください")
+            raise SystemExit(say("足が見つかりません。--bones で骨の名前を渡してください", "Could not find the feet. Please give the bone names with --bones"))
         foot = ids[0]
         for i in ids[1:]:
             foot = m.common(foot, i)
@@ -187,7 +188,7 @@ def find_legs(m, P, J):
         full = np.linalg.norm(m.pos[hip] - m.pos[foot])
         knee = min(chain[1:-1], key=lambda i: abs(np.linalg.norm(m.pos[i] - m.pos[foot]) / full - 0.5), default=None)
         if knee is None:
-            raise SystemExit("ひざが見つかりません。--bones で骨の名前を渡してください")
+            raise SystemExit(say("ひざが見つかりません。--bones で骨の名前を渡してください", "Could not find the knees. Please give the bone names with --bones"))
         # つま先: 足首の子のうち、床に近く、前後に一番離れた骨
         kids = [c for c in m.nodes[foot].get("children", []) if (J == c).sum() > 0 and m.pos[c, 1] < m.pos[foot, 1]]
         toe = max(kids, key=lambda c: np.linalg.norm((m.pos[c] - m.pos[foot])[[0, 2]]), default=None)
@@ -199,7 +200,7 @@ def find_by_name(m, names):
     where = {n: i for i, n in enumerate(m.name)}
     missing = [n for n in names.values() if n and n not in where]
     if missing:
-        raise SystemExit(f"この名前の骨がありません: {missing}")
+        raise SystemExit(say("この名前の骨がありません: ", "No bones with these names: ") + str(missing))
     return {k: where[n] for k, n in names.items() if n}
 
 
@@ -337,7 +338,7 @@ def animate(m, legs, arms, front, body, rest, gait, x, fps=60, cycles=1, travel=
     used = sorted({j for sk in m.js["skins"] for j in sk["joints"]})
     root = m.common(m.common(*thighs), max(used, key=lambda i: m.pos[i, 1]))
     if root in want or root in thighs:
-        raise SystemExit("体全体を動かす骨が見つかりません")
+        raise SystemExit(say("体全体を動かす骨が見つかりません", "Could not find the bone that moves the whole body"))
     up = m.parent[root]
     inv = np.eye(3) if up is None else np.linalg.inv(m.world[up][:3, :3])
     put(root, "translation", m.local[root][:3, 3] + move @ inv.T, "VEC3")
@@ -346,17 +347,17 @@ def animate(m, legs, arms, front, body, rest, gait, x, fps=60, cycles=1, travel=
 
 
 def main():
-    ap = argparse.ArgumentParser(description="骨の入ったモデルを、その体に合わせて歩かせる")
+    ap = argparse.ArgumentParser(description=say("骨の入ったモデルを、その体に合わせて歩かせる", "make a rigged model walk in a way that fits its body"))
     ap.add_argument("model")
-    ap.add_argument("--out", help="書き出す .glb（無ければ 元の名前_walk.glb）")
-    ap.add_argument("--ref", help="お手本の角度の JSON（bvh_reference.py で作れる）")
-    ap.add_argument("--bones", help="骨の名前の JSON（自動で見つからない時だけ）")
-    ap.add_argument("--cycles", type=int, default=1, help="何周ぶん書くか（1周 = 2歩）")
-    ap.add_argument("--travel", action="store_true", help="前へ進む（付けないと、その場で歩く）")
-    ap.add_argument("--no-arms", action="store_true", help="腕を動かさない")
+    ap.add_argument("--out", help=say("書き出す .glb（無ければ 元の名前_walk.glb）", "output .glb (default: yourmodel_walk.glb)"))
+    ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
+    ap.add_argument("--bones", help=say("骨の名前の JSON（自動で見つからない時だけ）", "JSON of bone names (only when they are not found automatically)"))
+    ap.add_argument("--cycles", type=int, default=1, help=say("何周ぶん書くか（1周 = 2歩）", "how many cycles to write (one cycle = two steps)"))
+    ap.add_argument("--travel", action="store_true", help=say("前へ進む（付けないと、その場で歩く）", "move forward (default: walk on the spot)"))
+    ap.add_argument("--no-arms", action="store_true", help=say("腕を動かさない", "leave the arms alone"))
     ap.add_argument("--fps", type=int, default=60)
-    ap.add_argument("--period", type=float, help="1周の秒")
-    ap.add_argument("--stride", type=float, help="1周で進む距離（m）")
+    ap.add_argument("--period", type=float, help=say("1周の秒", "seconds per cycle"))
+    ap.add_argument("--stride", type=float, help=say("1周で進む距離（m）", "distance per cycle (m)"))
     a = ap.parse_args()
 
     m = Model(a.model)
@@ -370,20 +371,21 @@ def main():
     arms = {} if a.no_arms else find_arms(m)
     front, body, rest = measure(m, legs, P, J)
     for g in legs.values():
-        print("脚:", " → ".join(m.name[i] if i is not None else "（つま先の骨なし）" for i in g.values()))
-    print("腕:", "見つかったので、軽く振る" if arms else "動かさない")
-    print("寸法(cm):", " ".join(f"{k} {v * 100:.1f}" for k, v in vars(body).items()), "/ 前の向き", np.round(front, 2))
+        print(say("脚:", "Leg:"), " → ".join(m.name[i] if i is not None else say("（つま先の骨なし）", "(no toe bone)") for i in g.values()))
+    print(say("腕: 見つかったので、軽く振る", "Arms: found, swinging lightly") if arms else say("腕: 動かさない", "Arms: left alone"))
+    print(say("寸法(cm):", "Sizes (cm):"), " ".join(f"{k} {v * 100:.1f}" for k, v in vars(body).items()), say("/ 前の向き", "/ facing"), np.round(front, 2))
 
     gait, ref = wf.Gait(period=a.period or wf.reference_period(a.ref), stride=a.stride), wf.load_reference(a.ref)
     x, r = wf.solve(body, gait, wf.Weights(), ref)
     c = wf.check(x, body, gait)
-    print(f"1周 {gait.period:.2f} 秒で {gait.stride:.2f} m / すべり {c['slide']:.1f} mm / もぐり {c['sink']:.1f} mm / 浮き {c['float']:.1f} mm")
+    print(say(f"1周 {gait.period:.2f} 秒で {gait.stride:.2f} m / すべり {c['slide']:.1f} mm / もぐり {c['sink']:.1f} mm / 浮き {c['float']:.1f} mm",
+              f"{gait.stride:.2f} m per {gait.period:.2f} s cycle / slip {c['slide']:.1f} mm / sink {c['sink']:.1f} mm / gap {c['float']:.1f} mm"))
     root = animate(m, legs, arms, front, body, rest, gait, x, a.fps, a.cycles, a.travel)
     out = a.out or os.path.splitext(a.model)[0] + "_walk.glb"
     if os.path.abspath(out) == os.path.abspath(a.model):
-        raise SystemExit("元のファイルと同じ名前には書きません")
+        raise SystemExit(say("元のファイルと同じ名前には書きません", "The output must not have the same name as the input"))
     m.save(out)
-    print(f"体を動かす骨: {m.name[root]} / 書いた: {out}")
+    print(say(f"体を動かす骨: {m.name[root]} / 書いた: {out}", f"Body bone: {m.name[root]} / wrote: {out}"))
 
 
 if __name__ == "__main__":

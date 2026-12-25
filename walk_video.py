@@ -2,7 +2,7 @@
 
     python walk_video.py model.pmx                      # → model_walk.mp4（.glb / .vrm でもよい）
     python walk_video.py model.vrm --credit "モデル: だれそれ"
-    python walk_video.py model.glb --lang en --still    # 英語の画面で、最後の1枚だけを png に描く
+    python walk_video.py model.glb --lang ja --still    # 日本語の画面で、最後の1枚だけを png に描く
 
 真ん中にモデル、周りに関節の角度・式・計算の進み具合が並ぶ。前半は、サイン波で脚を振るだけの適当な歩き、
 途中で最小二乗法を1回ずつ進め、後半は計算した後の歩き。数字は全部、そのモデルで計算した物。
@@ -19,6 +19,7 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
 import walk_fit as wf
+from lang import say
 from actor import Actor, Camera, Painter
 
 W, H, S, FPS = 1920, 1080, 2, 30        # 画面の大きさ、描く時の倍率（あとで縮めて、線をなめらかにする）、1秒のコマ数
@@ -427,36 +428,35 @@ def find_ffmpeg():
         import imageio_ffmpeg
         return imageio_ffmpeg.get_ffmpeg_exe()
     except ImportError:
-        raise SystemExit("動画の書き出しに ffmpeg が要ります:  pip install imageio-ffmpeg")
+        raise SystemExit(say("動画の書き出しに ffmpeg が要ります:  pip install imageio-ffmpeg", "Writing a video needs ffmpeg:  pip install imageio-ffmpeg"))
 
 
 def main():
-    ap = argparse.ArgumentParser(description="歩きを計算していく様子の動画を作る")
+    ap = argparse.ArgumentParser(description=say("歩きを計算していく様子の動画を作る", "make a video of the walk being solved"))
     ap.add_argument("model")
-    ap.add_argument("--out", help="書き出す .mp4（無ければ 元の名前_walk.mp4）")
-    ap.add_argument("--ref", help="お手本の角度の JSON（bvh_reference.py で作れる）")
-    ap.add_argument("--title", help="左上の題")
-    ap.add_argument("--credit", help="右下に足す名前（モデルの作者や自分の名前）")
-    ap.add_argument("--lang", choices=("ja", "en"), help="画面の言葉（無ければ、日本語の字があれば日本語）")
-    ap.add_argument("--still", type=float, nargs="?", const=11.0, help="動画ではなく、この秒の1枚だけを .png に描く")
-    ap.add_argument("--jobs", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)), help="同時に描く数")
-    ap.add_argument("--period", type=float, help="1周の秒")
-    ap.add_argument("--stride", type=float, help="1周で進む距離（m）")
+    ap.add_argument("--out", help=say("書き出す .mp4（無ければ 元の名前_walk.mp4）", "output .mp4 (default: yourmodel_walk.mp4)"))
+    ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
+    ap.add_argument("--title", help=say("左上の題", "title at the top left"))
+    ap.add_argument("--credit", help=say("右下に足す名前（モデルの作者や自分の名前）", "name to add at the bottom right (the model's author or you)"))
+    ap.add_argument("--lang", choices=("en", "ja"), default="en", help=say("動画の言葉（無ければ英語）", "language of the video (default: en)"))
+    ap.add_argument("--still", type=float, nargs="?", const=11.0, help=say("動画ではなく、この秒の1枚だけを .png に描く", "draw only the frame at this second, as a .png"))
+    ap.add_argument("--jobs", type=int, default=min(4, max(1, (os.cpu_count() or 2) // 2)), help=say("同時に描く数", "how many frames to draw at once"))
+    ap.add_argument("--period", type=float, help=say("1周の秒", "seconds per cycle"))
+    ap.add_argument("--stride", type=float, help=say("1周で進む距離（m）", "distance per cycle (m)"))
     a = ap.parse_args()
-    lang = a.lang or ("ja" if japanese_font() else "en")
-    if lang == "ja" and not japanese_font():
-        raise SystemExit("日本語の字が見つかりません。--lang en を付けてください")
+    if a.lang == "ja" and not japanese_font():
+        raise SystemExit(say("日本語の字が見つかりません。--lang ja を外してください", "No Japanese font was found. Please leave out --lang ja"))
     credit = " / ".join(k for k in (a.credit, CREDIT if japanese_font() else CREDIT.replace("しるま(@syrmaumauma)", "@syrmaumauma")) if k)
     out = a.out or os.path.splitext(a.model)[0] + ("_walk.png" if a.still is not None else "_walk.mp4")
     exe = None if a.still is not None else find_ffmpeg()
     begin = time.time()
     story = Story(a)
-    print(f"計算した（反復 {story.iters[-1]} 回）。絵を描く")
-    back = backdrop(story, lang, a.title, credit)
+    print(say(f"計算した（反復 {story.iters[-1]} 回）。絵を描く", f"Solved in {story.iters[-1]} iterations. Drawing"))
+    back = backdrop(story, a.lang, a.title, credit)
     if a.still is not None:
         start(story, back)
         Image.frombytes("RGB", (W, H), draw(min(int(a.still * FPS), len(story.frames) - 1))).save(out)
-        print(f"書いた: {out}（{time.time() - begin:.0f} 秒）")
+        print(say(f"書いた: {out}（{time.time() - begin:.0f} 秒）", f"Wrote: {out} ({time.time() - begin:.0f} s)"))
         return
     n = len(story.frames)
     pipe = subprocess.Popen([exe, "-y", "-loglevel", "error", "-f", "rawvideo", "-pix_fmt", "rgb24", "-s", f"{W}x{H}", "-r", str(FPS), "-i", "-",
@@ -474,8 +474,8 @@ def main():
         pool.join()
     pipe.stdin.close()
     if pipe.wait():
-        raise SystemExit("動画の書き出しに失敗しました")
-    print(f"\r書いた: {out}（{time.time() - begin:.0f} 秒）")
+        raise SystemExit(say("動画の書き出しに失敗しました", "Could not write the video"))
+    print("\r" + say(f"書いた: {out}（{time.time() - begin:.0f} 秒）", f"Wrote: {out} ({time.time() - begin:.0f} s)"))
 
 
 if __name__ == "__main__":

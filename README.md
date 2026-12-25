@@ -1,137 +1,141 @@
 # walk_fit
 
-[English](README.en.md)
+[日本語](README.ja.md)
 
-**MMDやVRMのモデルを渡すと、その体に合わせた、足のすべらない歩きを作ります。**
+**Give it an MMD or VRM model, and it makes a walk that fits that body, without sliding feet.**
 
-- MMDのモデル（`.pmx` / `.pmd`）→ そのまま使えるモーション `.vmd`
-- `.vrm` / `.glb` → 歩きの入った `.glb`
-- おまけで、計算の様子を見せる動画 `.mp4`
+- MMD models (`.pmx` / `.pmd`) → a `.vmd` motion you can load as is
+- `.vrm` / `.glb` → a `.glb` with a walk animation inside
+- Optionally, an `.mp4` that shows the calculation at work
 
-![計算の様子の動画](sample/video.gif)
+![The video](sample/video.gif)
 
-ほかの人のモーションをそのまま流し込むと、脚の長さが違うぶん、足が床ですべったり沈んだりします。このコードは、足を床に固定したまま、お手本に一番近い歩きを計算で探します。AIは使っていません。数秒の計算です。
+When you load someone else's motion onto a model with different leg lengths, the feet slide on the floor or sink into it. This code keeps each planted foot fixed to the floor and searches for the walk closest to a reference. No AI is involved; it takes a few seconds of arithmetic.
 
-## 使い方
+Messages are in English, or in Japanese on a Japanese computer. Code comments are in Japanese.
 
-### かんたんな方法（Windows）
+## How to use it
 
-1. [Python](https://www.python.org/downloads/) を入れます。入れる時に「Add python.exe to PATH」に印を付けます。
-2. このページの「Code」→「Download ZIP」で落として、展開します。
-3. `drop_model_here.bat` の上に、モデルのファイルを落とします。
+### The easy way (Windows)
 
-足りない部品があれば、入れてよいか聞かれます。Enterを押すと入ります。
+1. Install [Python](https://www.python.org/downloads/). Tick "Add python.exe to PATH" in the installer.
+2. On this page, choose Code → Download ZIP, and unpack it.
+3. Drop your model file onto `drop_model_here.bat`.
 
-モデルと同じフォルダに `モデル名_walk.vmd` ができます。MMDでモデルを読み込んで、これを落とすと歩きます。
+If any packages are missing, it asks before installing them. Press Enter to accept.
 
-動画も欲しい時は、`drop_model_here_video.bat` の方へ落とします。約3万面のモデルで、2分ほどかかりました。面が100万を超えるモデルでは10分以上かかり、指先などの細かい所が荒れることがあります。
+You get `yourmodel_walk.vmd` in the model's folder. Load the model in MMD and drop the file onto it.
 
-### 命令で動かす方法
+To get the video as well, drop the model onto `drop_model_here_video.bat` instead. A model with about 30,000 triangles took about two minutes. Models with over a million can take more than ten, and fine parts such as fingertips may look rough.
+
+### From the command line
 
 ```
 python walk.py model.pmx            # → model_walk.vmd
 python walk.py model.vrm            # → model_walk.glb
-python walk.py model.pmx --video    # → 動画も作る
+python walk.py model.pmx --video    # → also makes the video
 ```
 
-モデルが手元に無い時は、付属の人形 `sample/dummy.glb` で試せます。
+No model at hand? Try the included figure, `sample/dummy.glb`.
 
-| 付ける言葉 | 変わること |
+| Option | What it changes |
 |---|---|
-| `--cycles 20` | 長さ。1周は2歩 |
-| `--in-place` | MMD用。前へ進まず、その場で歩く |
-| `--travel` | glb / VRM用。前へ進む |
-| `--stride 0.9` | 1周で進む距離（m） |
-| `--period 1.3` | 1周の秒。大きいほどゆっくり |
-| `--ref ref.json` | お手本を自分の物に替える（下に説明） |
-| `--credit "名前"` | 動画の右下に、モデルの作者や自分の名前を足す |
+| `--cycles 20` | Length. One cycle is two steps |
+| `--in-place` | MMD only: walk on the spot |
+| `--travel` | glb / VRM only: move forward |
+| `--stride 0.9` | Distance per cycle, in meters |
+| `--period 1.3` | Seconds per cycle. Larger is slower |
+| `--ref ref.json` | Use your own reference motion (see below) |
+| `--lang ja` | Make the video in Japanese instead of English |
+| `--credit "name"` | Add the model author's name or yours at the bottom right of the video |
 
-### AIに頼む方法
+### With an AI assistant
 
-Claude Code や Codex のように、パソコンの中で命令を動かせるAIなら、このページのリンクを渡して頼めます。
+An assistant that can run commands on your computer, such as Claude Code or Codex, can do it from a link to this page:
 
-> このリポジトリを使って、`C:\models\model.pmx` を歩かせる .vmd を作って
+> Use this repository to make a walking .vmd for `C:\models\model.pmx`
 
-## 使えるモデル
+## Models that work
 
-- 骨と皮がつながっていて、まっすぐ立ち、足裏が床に着いている人型のモデル
-- MMDのモデルは、「センター」と足ＩＫがあれば使えます
-- `.vrm` / `.glb` は、骨の名前を問いません。床に触れている頂点から、足、ひざ、股関節の順にたどって見つけます
+- Humanoid models with a skinned mesh, standing straight with the soles on the floor
+- MMD models need the センター (center) bone and leg IK
+- `.vrm` / `.glb` models can have any bone names. The code starts from the vertices that touch the floor and follows the bones up to the knee and hip
 
-**モデルの規約を確かめてください。** MMD以外での使用を禁じているモデルでは、動画（`--video`）を作らないでください。動画の絵は、MMDではなくこのコードが描くためです。
+**Check your model's terms of use.** If they forbid use outside MMD, do not make the video (`--video`): this code draws it itself, without MMD.
 
-## 確かめた範囲
+## What was tested
 
-書き出したファイルを読み直し、靴底の頂点の動きを測った結果です。
+Each exported file was read back, and the movement of the sole vertices was measured.
 
-| 試したモデル | 着いた足のすべり（1コマあたりの最大） | 床への沈み（最大） |
+| Models | Slip of a planted foot (largest per frame) | Sink into the floor (largest) |
 |---|---|---|
-| MMD 9体（厚底の靴の1体を含む。1/30秒ごと） | 1.0mm | 1.6mm |
-| VRM / glb 3体（1/60秒ごと） | 1.9mm | 1.0mm |
+| 9 MMD models, one in platform shoes (30 fps) | 1.0 mm | 1.6 mm |
+| 3 VRM / glb models (60 fps) | 1.9 mm | 1.0 mm |
 
-- MMD本体（v9.32）でも、1体で再生して確かめました。足裏が平らに着いている間、足の動きは上下も前後も±0.5mm以内でした。
-- 体型を変えた計算も11通り試しました（80cmの2頭身〜190cm、足が大きい・小さい、ヒール）。着いた足のすべりは、どれも3mm以下でした。
+- One model was also played back in MMD itself (v9.32). While the foot was flat, it moved no more than ±0.5 mm vertically or horizontally.
+- The calculation was also run on 11 body shapes, from an 80 cm chibi to 190 cm, with large feet, small feet and heels. Planted feet slipped 3 mm or less in every case.
 
-## できないこと
+## What it cannot do
 
-- 平らな床をまっすぐ歩く動きだけです。走り、階段、曲がり歩きはできません。
-- 計算するのは脚と腰の高さだけです。腕は脚と逆に振るだけです。MMDでは、腰と胸も軽くひねります。
-- 髪や服の揺れは作りません。MMDでは、モデルの物理演算で揺れます。
-- 足首が高くて足が短い体では、ひざの動きに少し引っかかりが残ります。`--stride` で歩幅を短くすると減ります。
+- It only walks straight on a flat floor. No running, stairs or turning.
+- It solves only the legs and hip height. The arms just swing opposite to the legs. In MMD, the hips and chest also twist slightly.
+- It does not animate hair or clothes. In MMD, the model's own physics moves them.
+- On bodies with high ankles and short feet, a slight hitch remains in the knee. A shorter `--stride` reduces it.
 
-## しくみ
+## How it works
 
-次の J が一番小さくなる歩きを、非線形最小二乗法（SciPy の `least_squares`）で探します。
+It finds the walk that minimizes J with nonlinear least squares (SciPy's `least_squares`):
 
 ```
-J = Σ |足 - 床|² / ε²  +  Σ |角度 - お手本|² / σ²  +  Σ |角度の速さ - お手本|² / ν²
+J = Σ |foot - floor|² / ε²  +  Σ |angle - reference|² / σ²  +  Σ |angular speed - reference|² / ν²
 ```
 
-| 項 | 意味 | 目安の値 |
+| Term | Meaning | Tolerance |
 |---|---|---|
-| 足と床 | 着いた足は動かない | ε = 脚の長さの 0.04% |
-| 角度 | お手本に近い | σ = 3度 |
-| 角度の速さ | ひざがカクッと曲がらない | ν = 50度/秒 |
+| foot and floor | a planted foot does not move | ε = 0.04% of leg length |
+| angle | stay close to the reference | σ = 3 deg |
+| angular speed | no sudden knee bends | ν = 50 deg/s |
 
-浮いている足が床に触れた時だけ、その分も1つ目の項に足します。目安の値を小さくするほど、その項が強く守られます。変える所は `walk_fit.py` の `Weights` です。
+If a swinging foot touches the floor, that amount is added to the first term. A smaller tolerance makes a term stricter; edit `Weights` in `walk_fit.py`.
 
-角度は、もも、ひざ、足の3本です。1本を26個の数字で表し（周期Bスプライン）、腰の高さなどの4個を足して、82個を解きます。
+There are three angle curves: thigh, knee and foot. Each is described by 26 numbers (a periodic B-spline). With four more for hip height and foot placement, 82 numbers are solved.
 
-**どこから始めても同じ答えになるか。** 保証はありません。4つの体で、でたらめな角度から始めて試しました。±30度では64回とも、±90度では64回のうち62回、同じ答えになりました。±180度では64回のうち51回でした。ふだんはお手本を写した所から始めます。動画では、違いが見えるように、わざと適当な歩きから始めています。
+**Does it always reach the same answer?** That is not guaranteed. On four bodies, starting from random angles within ±30 deg, all 64 runs reached the same answer. Within ±90 deg, 62 of 64 did; within ±180 deg, 51 of 64. Normally it starts from the copied reference. The video starts from a deliberately crude walk so that the difference is visible.
 
-### ファイル
+### Files
 
-| ファイル | 役目 |
+| File | Role |
 |---|---|
-| `walk.py` | 入口 |
-| `walk_fit.py` | 計算の本体。`residuals`（ずれを並べる所）から読むのがおすすめ |
-| `walk_on_mmd.py` | `.pmx` / `.pmd` を読んで `.vmd` を書く |
-| `walk_on_glb.py` | `.glb` / `.vrm` を読み書きする。脚を見つける所もここ |
-| `walk_video.py`, `actor.py` | 動画を描く。GPUは使わない |
-| `bvh_reference.py` | 自分の `.bvh` からお手本を作る |
+| `walk.py` | Entry point |
+| `walk_fit.py` | The calculation. Start reading at `residuals` |
+| `walk_on_mmd.py` | Reads `.pmx` / `.pmd`, writes `.vmd` |
+| `walk_on_glb.py` | Reads and writes `.glb` / `.vrm`, and finds the legs |
+| `walk_video.py`, `actor.py` | Draw the video, without a GPU |
+| `bvh_reference.py` | Makes a reference from your own `.bvh` |
+| `lang.py` | Chooses the language of the messages |
 
-### 自分のモーションをお手本にする
+### Using your own motion as the reference
 
-まっすぐ歩いている `.bvh` を使います。
+Use a `.bvh` of someone walking straight.
 
 ```
 python bvh_reference.py walk.bvh --out ref.json
 python walk.py model.pmx --ref ref.json
 ```
 
-## データについて
+## Data
 
-内蔵のお手本（`walk_fit.py` の `DEFAULT_REF`）は、ふつうの歩きのおおよその形を手で置いた曲線です。人の計測データは入っていません。
+The built-in reference (`DEFAULT_REF` in `walk_fit.py`) is a hand-placed curve with the rough shape of an ordinary walk. It contains no measured human data.
 
-自分で `.bvh` を使う時は、その収録の規約を確かめてください。営利で使えない収録から作った歩きは、営利で使えません。
+If you use your own `.bvh`, check its license. A walk made from a non-commercial recording cannot be used commercially.
 
-## 考え方が近い論文
+## Related papers
 
-- Gleicher 1998「Retargetting Motion to New Characters」: 人の動きを、足の接地などの条件を守りながら、体格の違うキャラへ移す https://graphics.cs.wisc.edu/Papers/1998/Gle98/
-- Witkin & Kass 1988「Spacetime Constraints」: キャラの動きを、条件つきの最適化として解く https://www.ri.cmu.edu/publications/spacetime-constraints
+- Gleicher 1998, "Retargetting Motion to New Characters": moves human motion to characters of other proportions while keeping constraints such as foot contact. https://graphics.cs.wisc.edu/Papers/1998/Gle98/
+- Witkin & Kass 1988, "Spacetime Constraints": solves character motion as constrained optimization. https://www.ri.cmu.edu/publications/spacetime-constraints
 
-このコードは、これらの論文の実装ではありません。
+This code is not an implementation of either paper.
 
-## ライセンス
+## License
 
-コードと付属の人形 `sample/dummy.glb` は [MIT License](LICENSE) です。作った歩きは、クレジットなしで自由に使えます。ただし、使ったモデルとお手本の規約は、それぞれ守ってください。
+The code and the included figure `sample/dummy.glb` are under the [MIT License](LICENSE). You may use the walks you make freely, without credit, as long as you follow the terms of your model and reference motion.
