@@ -14,7 +14,7 @@ import os
 import re
 import struct
 
-from common import say  # numpy より先に読む
+from common import positive_int, say  # numpy より先に読む
 import numpy as np
 
 import walk_fit as wf
@@ -352,10 +352,10 @@ def main():
     ap.add_argument("--out", help=say("書き出す .glb（無ければ 元の名前_walk.glb）", "output .glb (default: yourmodel_walk.glb)"))
     ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
     ap.add_argument("--bones", help=say("骨の名前の JSON（自動で見つからない時だけ）", "JSON of bone names (only when they are not found automatically)"))
-    ap.add_argument("--cycles", type=int, default=1, help=say("何周ぶん書くか（1周 = 2歩）", "how many cycles to write (one cycle = two steps)"))
+    ap.add_argument("--cycles", type=positive_int, default=1, help=say("何周ぶん書くか（1周 = 2歩）", "how many cycles to write (one cycle = two steps)"))
     ap.add_argument("--travel", action="store_true", help=say("前へ進む（付けないと、その場で歩く）", "move forward (default: walk on the spot)"))
     ap.add_argument("--no-arms", action="store_true", help=say("腕を動かさない", "leave the arms alone"))
-    ap.add_argument("--fps", type=int, default=60)
+    ap.add_argument("--fps", type=positive_int, default=60)
     ap.add_argument("--period", type=float, help=say("1周の秒", "seconds per cycle"))
     ap.add_argument("--stride", type=float, help=say("1周で進む距離（m）", "distance per cycle (m)"))
     a = ap.parse_args()

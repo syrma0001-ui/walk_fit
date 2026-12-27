@@ -11,7 +11,7 @@ import argparse
 import os
 import struct
 
-from common import say  # numpy より先に読む
+from common import positive_int, say  # numpy より先に読む
 import numpy as np
 
 import walk_fit as wf
@@ -358,7 +358,7 @@ def main():
     ap.add_argument("model")
     ap.add_argument("--out", help=say("書き出す .vmd（無ければ 元の名前_walk.vmd）", "output .vmd (default: yourmodel_walk.vmd)"))
     ap.add_argument("--ref", help=say("お手本の角度の JSON（bvh_reference.py で作れる）", "JSON of reference angles (made by bvh_reference.py)"))
-    ap.add_argument("--cycles", type=int, default=6, help=say("何周ぶん書くか（1周 = 2歩）", "how many cycles to write (one cycle = two steps)"))
+    ap.add_argument("--cycles", type=positive_int, default=6, help=say("何周ぶん書くか（1周 = 2歩）", "how many cycles to write (one cycle = two steps)"))
     ap.add_argument("--in-place", action="store_true", help=say("前へ進まず、その場で歩く", "walk on the spot instead of moving forward"))
     ap.add_argument("--no-arms", action="store_true", help=say("腕を動かさない", "leave the arms alone"))
     ap.add_argument("--period", type=float, help=say("1周の秒", "seconds per cycle"))
