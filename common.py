@@ -2,6 +2,7 @@
 
 言葉は、日本語のPCなら日本語、ほかは英語。環境変数 WALK_FIT_LANG に ja か en を入れると、それを使う。
 """
+import argparse
 import os
 import sys
 
@@ -28,3 +29,11 @@ for _stream in (sys.stdout, sys.stderr):        # 骨の名前などの字が出
 
 def say(ja, en):
     return ja if JA else en
+
+
+def positive_int(value):
+    """argparse の型：周数やフレームレートには正の整数が必要。"""
+    number = int(value)
+    if number <= 0:
+        raise argparse.ArgumentTypeError(say("正の整数を指定してください", "must be a positive integer"))
+    return number
